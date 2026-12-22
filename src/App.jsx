@@ -235,6 +235,14 @@ export default function App(){
  };
  const [view, setView] = useState('Overview');
  const wishCount = useMemo(() => records.reduce((total, person) => total + person.items.length, 0), [records]);
+ const peopleByType = useMemo(() => {
+   const counts = { Adult: 0, Kids: 0 };
+   for (const person of records) {
+     const type = normalizeType(person.type);
+     if (type) counts[type]++;
+   }
+   return counts;
+ }, [records]);
  const selectView = nextView => {
    setSearch('');
    setView(nextView);
@@ -292,7 +300,14 @@ export default function App(){
       {[[Users, Users, 'Total People', records.length, 'people'], [Heart, Gift, 'Total Wishes', wishCount, 'wishes']].map(([Icon, Watermark, label, value, tone]) => (
         <div key={label} className={`stat-card stat-${tone}`}>
           <span className="stat-icon"><Icon size={28} /></span>
-          <div><p>{label}</p><strong>{value}</strong></div>
+          <div>
+            <p>{label}</p>
+            <strong>{value}</strong>
+            {tone === 'people' && <p className="stat-breakdown">
+              <span>Adults: {peopleByType.Adult}</span>
+              <span>Kids: {peopleByType.Kids}</span>
+            </p>}
+          </div>
           <Watermark className="stat-watermark" size={64} aria-hidden="true" />
         </div>
       ))}
