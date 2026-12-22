@@ -288,7 +288,7 @@ export default function App(){
        <h2 id="gift-notice-title" className="text-lg font-bold">Gift Value</h2>
        <div id="gift-notice-description" className="mt-2 space-y-3 text-sm text-slate-600">
          <p>
-           Please be reminded that all gifts must have a minimum value of <strong>₱300.00</strong>.
+           Please be reminded that all gifts must have a minimum value of <strong>₱300.00</strong> for adults and for kids <strong>₱200.00</strong> (food/toys).
            Kindly consider this amount when creating your wishlist and purchasing gifts.
          </p>
          <p>Happy gifting, and let's make every wish count!</p>
