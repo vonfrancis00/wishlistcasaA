@@ -91,6 +91,15 @@ button:disabled { cursor: not-allowed; }
 .dashboard-actions { position: absolute; right: 0; top: -4px; }
 .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; padding: 8px 16px; border-radius: 12px; background: linear-gradient(115deg,#5937fb,#3c0fce); color: white; font-size: 13px; font-weight: 700; box-shadow: 0 6px 11px #5021cb35; }
 .primary-button:hover { background: #3e18d7; }
+.primary-button:disabled, .import-button:disabled { cursor: default; opacity: .65; }
+.import-button, .list-loading, .save-success { display: flex; align-items: center; gap: .5rem; }
+.list-loading { justify-content: center; padding: 2rem 1rem; border-radius: 16px; background: #fcfbff; color: var(--purple); }
+.save-success { margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid #bbf7d0; border-radius: 12px; background: #f0fdf4; color: #166534; font-weight: 600; }
+.loading-spinner { flex: none; animation: wishlist-spin .8s linear infinite; }
+@keyframes wishlist-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner { animation: none; }
+}
 .dashboard:has(.dashboard-actions + .search-box), .dashboard:not(:has(.stats-grid)) { padding-top: 53px; }
 .dashboard.dashboard-shared { padding-top: 16px; }
 .dashboard-shared .dashboard-actions { position: static; display: flex; flex-wrap: wrap; align-items: start; gap: 12px; margin-bottom: 12px; }

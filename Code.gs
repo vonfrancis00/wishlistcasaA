@@ -12,7 +12,16 @@ function setupWishlist() {
 }
 
 function doGet() {
-  return respond_(sheet => readRows_(sheet).reverse());
+  return respond_(sheet => {
+    const { records, missingIds } = readRows_(sheet);
+    if (!missingIds.length) return records.reverse();
+
+    return withWriteLock_(() => {
+      const rows = readRows_(sheet);
+      assignMissingIds_(sheet, rows.missingIds);
+      return rows.records.reverse();
+    });
+  });
 }
 
 function doPost(event) {
@@ -28,25 +37,40 @@ function doPost(event) {
   }
 
   return respond_(sheet => {
-    const rows = readRows_(sheet);
     const records = request.action === 'add' ? [request.record] : request.records;
     if (!Array.isArray(records)) throw wishlistError_('Provide a list of wishlists to import.');
     const validated = records.map(validateRecord_);
-    const ids = new Set(rows.map(record => record.id));
-    for (const record of validated.reverse()) {
-      if (!ids.has(record.id)) {
-        writeRow_(sheet, sheet.getLastRow() + 1, record);
+    return withWriteLock_(() => {
+      const { records: existing, missingIds, lastRow } = readRows_(sheet);
+      assignMissingIds_(sheet, missingIds);
+      const ids = new Set(existing.map(record => record.id));
+      const additions = [];
+      for (const record of validated.reverse()) {
+        if (ids.has(record.id)) continue;
+        additions.push(record);
         ids.add(record.id);
       }
-    }
-    return readRows_(sheet).reverse();
+      if (additions.length) writeRows_(sheet, Math.max(lastRow + 1, 2), additions);
+      return existing.concat(additions).reverse();
+    });
   });
 }
 
-function respond_(operation) {
+function withWriteLock_(operation) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return json_({ ok: false, error: 'The wishlist is busy. Try again.' });
+  if (!lock.tryLock(10000)) throw wishlistError_('The wishlist is busy. Try again.');
+  try {
+    return operation();
+  } finally {
+    try {
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+    }
+  }
+}
 
+function respond_(operation) {
   try {
     const id = PropertiesService.getScriptProperties().getProperty('WISHLIST_SHEET_ID');
     if (!id) return json_({ ok: false, error: 'Run setupWishlist in Apps Script first.' });
@@ -57,29 +81,30 @@ function respond_(operation) {
   } catch (error) {
     console.error(error);
     return json_({ ok: false, error: error.name === 'WishlistError' ? error.message : 'Could not update or read Sheet1. Check the Apps Script execution log.' });
-  } finally {
-    try {
-      SpreadsheetApp.flush();
-    } finally {
-      lock.releaseLock();
-    }
   }
 }
 
 function readRows_(sheet) {
   const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return [];
+  const missingIds = [];
+  if (lastRow < 2) return { records: [], missingIds, lastRow };
 
-  return sheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues().flatMap(([name, wishes, id], index) => {
+  const records = sheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues().flatMap(([name, wishes, id], index) => {
     const items = wishes.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
     if (!name.trim() || !items.length) return [];
-    const row = index + 2;
     if (!id) {
       id = Utilities.getUuid();
-      sheet.getRange(row, 3).setValue(id);
+      missingIds.push({ row: index + 2, id });
     }
     return [{ id, name: name.trim(), items }];
   });
+  return { records, missingIds, lastRow };
+}
+
+function assignMissingIds_(sheet, missingIds) {
+  for (const { row, id } of missingIds) {
+    sheet.getRange(row, 3).setValue(id);
+  }
 }
 
 function validateRecord_(record) {
@@ -99,12 +124,15 @@ function wishlistError_(message) {
   return error;
 }
 
-function writeRow_(sheet, row, record) {
-  if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
-  const values = [record.name, record.items.join('\n'), record.id];
-  sheet.getRange(row, 1, 1, 3).setRichTextValues([
-    values.map(value => SpreadsheetApp.newRichTextValue().setText(value).build()),
-  ]);
+function writeRows_(sheet, row, records) {
+  const maxRows = sheet.getMaxRows();
+  const lastRow = row + records.length - 1;
+  if (lastRow > maxRows) sheet.insertRowsAfter(maxRows, lastRow - maxRows);
+  const values = records.map(record =>
+    [record.name, record.items.join('\n'), record.id]
+      .map(value => SpreadsheetApp.newRichTextValue().setText(value).build())
+  );
+  sheet.getRange(row, 1, records.length, 3).setRichTextValues(values);
 }
 
 function json_(payload) {
