@@ -1,0 +1,8 @@
+{
+  "headers": [
+    {
+      "source": "/wishlist-version.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    }
+  ]
+}

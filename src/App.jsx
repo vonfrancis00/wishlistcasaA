@@ -116,6 +116,41 @@ export default function App(){
  const [showGiftNotice, setShowGiftNotice] = useState(false);
  useEffect(()=>{const close=e=>{if(e.key==='Escape' && !busy){setForm(null);setDeleting(null);setShowGiftNotice(false)}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[busy]);
  const dialogOpen=Boolean(form||deleting||showGiftNotice);
+ useEffect(() => {
+   if (!__WISHLIST_BUILD_VERSION__ || dialogOpen || busy) return;
+   const controller = new AbortController();
+   let checking = false;
+
+   const checkForDeploy = async () => {
+     if (checking || document.hidden || writeInProgress.current) return;
+     checking = true;
+     try {
+       const response = await fetch(import.meta.env.BASE_URL + 'wishlist-version.json', {
+         cache: 'no-store',
+         signal: controller.signal,
+       });
+       if (!response.ok) return;
+       const { version } = await response.json();
+       if (!controller.signal.aborted && !document.hidden && !writeInProgress.current &&
+           typeof version === 'string' && version && version !== __WISHLIST_BUILD_VERSION__) {
+         window.location.reload();
+       }
+     } catch {
+       // Keep the current page usable while offline or if the version check fails.
+     } finally {
+       checking = false;
+     }
+   };
+
+   checkForDeploy();
+   const timer = setInterval(checkForDeploy, 60000);
+   document.addEventListener('visibilitychange', checkForDeploy);
+   return () => {
+     controller.abort();
+     clearInterval(timer);
+     document.removeEventListener('visibilitychange', checkForDeploy);
+   };
+ }, [busy, dialogOpen]);
  useEffect(()=>{
    if(!dialogOpen)return;
    const previousOverflow=document.body.style.overflow;
