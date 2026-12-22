@@ -112,8 +112,9 @@ export default function App(){
      document.removeEventListener('visibilitychange', refresh);
    };
  }, [busy]);
- useEffect(()=>{const close=e=>{if(e.key==='Escape' && !busy){setForm(null);setDeleting(null)}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[busy]);
- const dialogOpen=Boolean(form||deleting);
+ const [showGiftNotice, setShowGiftNotice] = useState(false);
+ useEffect(()=>{const close=e=>{if(e.key==='Escape' && !busy){setForm(null);setDeleting(null);setShowGiftNotice(false)}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[busy]);
+ const dialogOpen=Boolean(form||deleting||showGiftNotice);
  useEffect(()=>{
    if(!dialogOpen)return;
    const previousOverflow=document.body.style.overflow;
@@ -228,7 +229,7 @@ export default function App(){
   </section>
   <main className={`layout dashboard${sheetUrl ? ' dashboard-shared' : ''}`}>
     <div className="dashboard-actions">
-      <button className={primary} disabled={loading || busy} onClick={() => open()}><Plus size={18} /> Add Wishlist</button>
+      <button className={primary} disabled={loading || busy} onClick={() => setShowGiftNotice(true)}><Plus size={18} /> Add Wishlist</button>
       {sheetUrl && localRecords.length > 0 && <button type="button" className={secondary + ' import-button'} disabled={loading || busy || imported} onClick={importRecords}>{busy && !form ? <><LoaderCircle size={18} className="loading-spinner" aria-hidden="true" /> Importing wishlists…</> : imported ? 'Local wishlists imported' : 'Import local wishlists'}</button>}
     </div>
     <div role="status" aria-atomic="true">
@@ -272,7 +273,39 @@ export default function App(){
       <h3>{q ? 'No results found' : 'No wishlists yet'}</h3>
       <p>{q ? (view === 'People' ? 'Try another name.' : 'Try another name or item.') : 'Create your first wishlist to get started.'}</p>
     </div>}
-  </main>
+ </main>
+ {showGiftNotice && (
+   <div className={overlay} onClick={() => setShowGiftNotice(false)}>
+     <section
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="gift-notice-title"
+       aria-describedby="gift-notice-description"
+       className={dialog + ' max-w-sm p-5 text-center sm:p-6'}
+       onClick={event => event.stopPropagation()}
+     >
+       <h2 id="gift-notice-title" className="text-lg font-bold">Gift Value</h2>
+       <div id="gift-notice-description" className="mt-2 space-y-3 text-sm text-slate-600">
+         <p>
+           Please be reminded that all gifts must have a minimum value of <strong>₱300.00</strong>.
+           Kindly consider this amount when creating your wishlist and purchasing gifts.
+         </p>
+         <p>Happy gifting, and let's make every wish count!</p>
+       </div>
+       <button
+         type="button"
+         autoFocus
+         className={primary + ' mt-5 w-full'}
+         onClick={() => {
+           open();
+           setShowGiftNotice(false);
+         }}
+       >
+         Continue
+       </button>
+     </section>
+   </div>
+ )}
  {form&&<div className={overlay} onClick={()=>{if(!busy)setForm(null)}}><section role="dialog" aria-modal="true" aria-labelledby="form-title" className={dialog+' max-w-lg'} onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between gap-2 border-b border-slate-100 p-4 sm:p-6"><div><h2 id="form-title" className="font-bold text-lg">{form.id?'Edit Wishlist':'Add Wishlist'}</h2><p className="text-xs text-slate-500 mt-1">Enter the name and wishlist items.</p></div><button type="button" className={iconButton} aria-label="Close" onClick={()=>{if(!busy)setForm(null)}}><X/></button></div><form onSubmit={save} className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"><fieldset disabled={busy} className="min-w-0"><label htmlFor="name" className="block text-sm font-semibold mb-2">Full Name</label><input id="name" autoComplete="name" autoFocus={window.matchMedia('(pointer: fine)').matches} required className={field} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Enter full name"/><p className="text-sm font-semibold mt-6 mb-3">Wishlist Items</p><div className="space-y-3">{form.items.map((item,i)=><div key={i} className="flex items-center gap-2"><span className="text-xs text-slate-400">{i+1}.</span><input aria-label={'Wishlist item '+(i+1)} className={field} placeholder={'Enter wishlist item '+(i+1)} value={item} onChange={e=>setForm({...form,items:form.items.map((x,j)=>i===j?e.target.value:x)})}/><button type="button" aria-label={'Remove item '+(i+1)} disabled={form.items.length===1} className={iconButton+' text-red-500 disabled:opacity-30'} onClick={()=>setForm({...form,items:form.items.filter((_,j)=>j!==i)})}><Trash2 size={18}/></button></div>)}</div><button type="button" className="w-full min-h-11 mt-4 flex items-center justify-center gap-2 border border-dashed border-blue-300 text-blue-600 rounded-xl py-3 text-sm font-semibold hover:bg-blue-50" onClick={()=>setForm({...form,items:[...form.items,'']})}><Plus size={18}/> Add Another Item</button></fieldset>{error&&<p role="alert" className="text-red-600 text-sm mt-3">{error}</p>}<div className="grid gap-2 border-t border-slate-100 mt-5 pt-4 sm:flex sm:justify-end sm:gap-3 sm:mt-7 sm:pt-5"><button type="button" className={secondary} onClick={()=>{if(!busy)setForm(null)}}>Cancel</button><button className={primary} type="submit" disabled={busy}>{busy ? <LoaderCircle size={18} className="loading-spinner" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}{busy ? 'Saving…' : form.id?'Save Changes':'Save Wishlist'}</button></div></form></section></div>}
  {deleting&&<div className={overlay} onClick={()=>{if(!busy)setDeleting(null)}}><section role="alertdialog" aria-modal="true" aria-labelledby="delete-title" className={dialog+' max-w-sm p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center sm:p-6'} onClick={e=>e.stopPropagation()}><Trash2 size={30} className="mx-auto text-red-600 mb-4"/><h2 id="delete-title" className="font-bold text-lg">Delete Wishlist?</h2><p className="text-sm text-slate-500 mt-2 break-words">Remove {deleting.name} and all associated wishes?</p>{error&&<p role="alert" className="text-red-600 text-sm mt-3">{error}</p>}<div className="grid grid-cols-2 gap-3 mt-6"><button className={secondary} onClick={()=>{if(!busy)setDeleting(null)}}>Cancel</button><button className="min-h-11 bg-red-600 hover:bg-red-700 text-white rounded-xl py-3 text-sm font-semibold" disabled={busy} onClick={deleteRecord}>Delete</button></div></section></div>}
  </div>;
