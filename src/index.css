@@ -112,8 +112,11 @@ button:disabled { cursor: not-allowed; }
 .stat-card strong { display: block; color: #101443; font-size: 31px; font-weight: 800; line-height: 1; }
 .stat-watermark { position: absolute; right: 8px; bottom: -4px; opacity: .15; pointer-events: none; }
 
-.search-box { display: flex; align-items: center; gap: 11px; padding: 0 16px; margin-bottom: 25px; min-height: 38px; border: 1px solid #cbc7fa; border-radius: 14px; background: #fcfcff; color: #53568c; box-shadow: 0 4px 8px #42378f18; }
-.search-box:focus-within { outline: 2px solid #a995ff; }
+.list-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 25px; }
+.search-box, .type-filter { min-height: 38px; border: 1px solid #cbc7fa; border-radius: 14px; background: #fcfcff; color: #53568c; box-shadow: 0 4px 8px #42378f18; }
+.search-box { display: flex; flex: 1 1 200px; align-items: center; gap: 11px; padding: 0 16px; }
+.type-filter { padding: 0 12px; font-size: 16px; }
+.search-box:focus-within, .type-filter:focus-visible { outline: 2px solid #a995ff; }
 .search-box input { flex: 1; width: 0; min-height: 36px; outline: none; color: #101443; font-size: 13px; }
 .search-box input::placeholder { color: #63659b; }
 .search-box input::-webkit-search-cancel-button { display: none; }

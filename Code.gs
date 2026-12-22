@@ -8,6 +8,8 @@ function setupWishlist() {
     throw new Error('Column C is reserved for wishlist IDs.');
   }
   idHeader.setValue('ID');
+  const typeHeader = sheet.getRange('D1');
+  if (!typeHeader.getValue()) typeHeader.setValue('Type');
   PropertiesService.getScriptProperties().setProperty('WISHLIST_SHEET_ID', spreadsheet.getId());
 }
 
@@ -40,6 +42,9 @@ function doPost(event) {
     const records = request.action === 'add' ? [request.record] : request.records;
     if (!Array.isArray(records)) throw wishlistError_('Provide a list of wishlists to import.');
     const validated = records.map(validateRecord_);
+    if (request.action === 'add' && !validated[0].type) {
+      throw wishlistError_('Select Adult or Kids.');
+    }
     return withWriteLock_(() => {
       const { records: existing, missingIds, lastRow } = readRows_(sheet);
       assignMissingIds_(sheet, missingIds);
@@ -89,14 +94,14 @@ function readRows_(sheet) {
   const missingIds = [];
   if (lastRow < 2) return { records: [], missingIds, lastRow };
 
-  const records = sheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues().flatMap(([name, wishes, id], index) => {
+  const records = sheet.getRange(2, 1, lastRow - 1, 4).getDisplayValues().flatMap(([name, wishes, id, type], index) => {
     const items = wishes.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
     if (!name.trim() || !items.length) return [];
     if (!id) {
       id = Utilities.getUuid();
       missingIds.push({ row: index + 2, id });
     }
-    return [{ id, name: name.trim(), items }];
+    return [{ id, name: name.trim(), items, type: normalizeType_(type) }];
   });
   return { records, missingIds, lastRow };
 }
@@ -107,13 +112,20 @@ function assignMissingIds_(sheet, missingIds) {
   }
 }
 
+function normalizeType_(value) {
+  const type = String(value ?? '').trim().toLowerCase();
+  if (type === 'adult' || type === 'adults') return 'Adult';
+  if (type === 'kid' || type === 'kids') return 'Kids';
+  return '';
+}
+
 function validateRecord_(record) {
   if (typeof record?.id === 'string' && /^[\w-]{1,128}$/.test(record.id) &&
       typeof record.name === 'string' && record.name.trim() && record.name.length <= 50000 &&
       Array.isArray(record.items) && record.items.length &&
       record.items.every(item => typeof item === 'string' && item.trim() && !/[\r\n]/.test(item)) &&
       record.items.join('\n').length <= 50000) {
-    return { id: record.id, name: record.name.trim(), items: record.items.map(item => item.trim()) };
+    return { id: record.id, name: record.name.trim(), items: record.items.map(item => item.trim()), type: normalizeType_(record.type) };
   }
   throw wishlistError_('Enter a valid name and at least one wish. Each wish must fit on one line.');
 }
@@ -129,10 +141,10 @@ function writeRows_(sheet, row, records) {
   const lastRow = row + records.length - 1;
   if (lastRow > maxRows) sheet.insertRowsAfter(maxRows, lastRow - maxRows);
   const values = records.map(record =>
-    [record.name, record.items.join('\n'), record.id]
+    [record.name, record.items.join('\n'), record.id, record.type]
       .map(value => SpreadsheetApp.newRichTextValue().setText(value).build())
   );
-  sheet.getRange(row, 1, records.length, 3).setRichTextValues(values);
+  sheet.getRange(row, 1, records.length, 4).setRichTextValues(values);
 }
 
 function json_(payload) {
